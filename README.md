@@ -1,0 +1,42 @@
+# jive-abstract-connector-compute
+
+The Jive abstract for compute: where a workflow's tasks run. It declares the compute provider's two resource types,
+each with its CRUD functions, and builds a connector's contract from them. A connector, a `jive-connector-compute-*`
+package that depends on this one, extends it: a Convex component exposing `ComputeComponentApi`, plus its connect code
+([jive-abstract-connector](https://github.com/jive-sh/jive-abstract-connector)).
+
+The definition is in `src/internal/public/compute.ts`. A connector's scaffold writes its functions and validators from
+it, and its build fails when the component differs from the contract.
+
+## Resource types
+
+| Type | Module | Is | Permissions |
+| --- | --- | --- | --- |
+| `worker` | `workers` | One task: a machine of its own running one container image, with the volumes it mounts and the network its step's kind allows | `run` (create, get, remove), `administer` (list, update) |
+| `volume` | `volumes` | A file share that the tasks running at once mount together, such as an incremental compiler's cache | `mount` (get), `administer` (create, list, update, remove) |
+
+Both are named `<pool>/<name>` (lowercase letters, digits and inner dashes, at most 40 characters each). The pool is
+what a connection's reach names, so an organization connects its compute account once, and Jive's server grants each
+workflow `run` on the pools it uses. A grant of `run` on a pool lets its holder start workers there. Reading and removing
+a worker needs `run` on that worker, or on every worker (`*`).
+
+## A worker's life
+
+1. `create` starts the machine from the spec: its `image` and `command`, `environment`, the least `cpus` and
+   `memoryGib` it needs, its `volumes`, its `network` (`none`, `addresses` with optional ports, or `internet`) and its
+   `timeoutSeconds`. It answers `inProgress` while the machine starts.
+2. `get` answers the worker's `state` (`starting`, `running`, `succeeded`, `failed` or `timedOut`). Once the container
+   exits it also answers the container's `exitCode` and the end of what the task printed (`output`, at most 64 KiB).
+3. Once a worker has ended, by exiting, by failing to start or by passing its deadline, its machine is removed. The
+   connector does this whoever asks, and `get` keeps answering the result. `remove` removes the machine at once.
+
+A connector promises that no machine outlives its worker's deadline by more than the time its own cleanup takes. Its
+README says how it keeps that promise and how it takes the result back.
+
+## Decisions
+
+- **One task per machine.** A step's sandbox is the machine, so whatever the task does with root inside it never
+  reaches another task. The network a step's kind allows is applied to the whole machine.
+- **Volumes are the provider's, not a worker's.** Tasks running at once share a volume, so it outlives every worker
+  that mounts it, and an organization creates it once (`administer`).
+- **No `update` of a worker.** A task's machine is never changed while it runs. A different task is a new worker.
