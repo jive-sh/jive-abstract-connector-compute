@@ -68,6 +68,11 @@ export const compute = defineProvider({
         exitCode: v.union(v.number(), v.null()),
         /** The end of what the task printed, at most 64 KiB; null until it has ended. */
         output: v.union(v.string(), v.null()),
+        /**
+         * How many machines the compute system itself shows for this worker, read from the system when the worker is
+         * read: 1 while it runs, 0 once its machine is gone. More than 0 after it ended is a machine still costing money.
+         */
+        machines: v.number(),
         createdAt: v.number(),
         endedAt: v.union(v.number(), v.null()),
       }),

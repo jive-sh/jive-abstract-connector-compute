@@ -27,6 +27,8 @@ a worker needs `run` on that worker, or on every worker (`*`).
    `timeoutSeconds`. It answers `inProgress` while the machine starts.
 2. `get` answers the worker's `state` (`starting`, `running`, `succeeded`, `failed` or `timedOut`). Once the container
    exits it also answers the container's `exitCode` and the end of what the task printed (`output`, at most 64 KiB).
+   It also answers `machines`, how many machines the compute system shows for the worker when it is read (0.3.0): 0
+   once its machine is gone, so a worker that ended with `machines` above 0 is a machine still running.
 3. Once a worker has ended, by exiting, by failing to start or by passing its deadline, its machine is removed. The
    connector does this whoever asks, and `get` keeps answering the result. `remove` removes the machine at once.
 
